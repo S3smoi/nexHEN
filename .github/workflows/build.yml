@@ -69,7 +69,11 @@ jobs:
             for repo in $(grep -oE 'ps-payload-dev/[A-Za-z0-9_-]+' tools/prerequisites.sh | sort -u); do
               git ls-remote "https://github.com/$repo.git" HEAD
             done
-            gh release view -R EchoStretch/kstuff-ng --json tagName -q .tagName
+            if [ -s source/bootstrapper/assets/kstuff-ng.elf ]; then
+              sha256sum source/bootstrapper/assets/kstuff-ng.elf
+            else
+              gh release view -R EchoStretch/kstuff-ng --json tagName -q .tagName
+            fi
             cat tools/prerequisites.sh tools/deps.mk tools/hde64.patch
           } | sha256sum | cut -c1-16)"
           echo "sdk=sdk-$sdk" >> "$GITHUB_OUTPUT"
@@ -157,8 +161,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p assets/PS5
-          gh release download -R EchoStretch/kstuff-ng -p kstuff.elf -O assets/PS5/kstuff-ng.elf --clobber
+          if [ ! -s source/bootstrapper/assets/kstuff-ng.elf ]; then
+            mkdir -p assets/PS5
+            gh release download -R EchoStretch/kstuff-ng -p kstuff.elf -O assets/PS5/kstuff-ng.elf --clobber
+          fi
 
       - name: Build
         run: ./source/build_project.sh ${{ matrix.console }} --no-color < /dev/null

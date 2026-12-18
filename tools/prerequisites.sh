@@ -73,6 +73,7 @@ WEBSRV_REPO="${WEBSRV_REPO:-ps-payload-dev/websrv}"
 SHSRV_REPO="${SHSRV_REPO:-ps-payload-dev/shsrv}"
 RPCSRV_REPO="${RPCSRV_REPO:-ps-payload-dev/rpcsrv}"
 KSTUFF_NG_REPO="EchoStretch/kstuff-ng"
+KSTUFF_NG_LOCAL="${KSTUFF_NG_LOCAL:-$ROOT/source/bootstrapper/assets/kstuff-ng.elf}"
 
 HOST_STATE=""
 REMOTE_HEAD=""
@@ -558,10 +559,34 @@ prerequisites_ps4() {
             rpcsrv.elf gdbsrv.elf
 }
 
+install_kstuff_ng() {
+    local out_path="$ASSET_DIR/kstuff-ng.elf" hash
+
+    if [ -s "$KSTUFF_NG_LOCAL" ]; then
+        hash="$(sha256sum "$KSTUFF_NG_LOCAL" | awk '{print $1}')"
+
+        if asset_current "$out_path" "local:$hash" ""; then
+            log_info "kstuff-ng.elf (local) is up to date"
+            return 0
+        fi
+
+        if install_asset "$KSTUFF_NG_LOCAL" "$out_path"; then
+            write_stamp "$out_path" "local:$hash"
+            log_success "Installed $out_path (local)"
+            return 0
+        fi
+
+        log_error "Could not install $KSTUFF_NG_LOCAL as $out_path"
+        return 1
+    fi
+
+    FORCE=0 fetch_release "$KSTUFF_NG_REPO" kstuff.elf "$out_path"
+}
+
 prerequisites_ps5() {
     build_elfldr ps5 build/ps5/elfldr-ps5.elf:elfldr-ps5.elf &&
         build_services ps5 &&
-        FORCE=0 fetch_release "$KSTUFF_NG_REPO" kstuff.elf "$ASSET_DIR/kstuff-ng.elf" &&
+        install_kstuff_ng &&
         require_assets elfldr-ps5.elf ftpsrv.elf klogsrv.elf websrv.elf shsrv.elf rpcsrv.elf gdbsrv.elf \
             kstuff-ng.elf
 }
